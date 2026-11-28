@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project Hub</title>
+<style>
+  :root{
+    --bg:#0e1117; --panel:#161b25; --panel-2:#1d2431; --line:#252c3a;
+    --text:#e6ebf5; --muted:#8b97ad; --accent:#4d8dff; --accent-2:#27d3a2;
+    --warn:#ffb347;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:radial-gradient(1200px 600px at 15% -10%, #1a2338 0%, var(--bg) 55%);
+    color:var(--text); font:14px/1.45 "Segoe UI", system-ui, sans-serif; min-height:100vh;
+  }
+  a{color:var(--accent)}
+  header{
+    position:sticky; top:0; z-index:5; backdrop-filter:blur(10px);
+    background:rgba(14,17,23,.82); border-bottom:1px solid var(--line); padding:16px 22px;
+  }
+  .top{display:flex; align-items:center; gap:16px; flex-wrap:wrap}
+  h1{margin:0; font-size:19px; letter-spacing:.2px; display:flex; align-items:center; gap:9px}
+  h1 .dot{width:9px;height:9px;border-radius:50%;background:var(--accent-2);box-shadow:0 0 12px var(--accent-2)}
+  .root{color:var(--muted); font-size:12px; word-break:break-all}
+  .spacer{flex:1}
+  .stats{display:flex; gap:18px; color:var(--muted); font-size:12px}
+  .stats b{color:var(--text); font-weight:600}
+  button{
+    font:inherit; color:var(--text); background:var(--panel-2); border:1px solid var(--line);
+    border-radius:9px; padding:7px 12px; cursor:pointer; transition:.14s;
+  }
+  button:hover:not(:disabled){background:#28313f; border-color:#39445a; transform:translateY(-1px)}
+  button:disabled{opacity:.5; cursor:default}
+  button.primary{background:linear-gradient(180deg,#3f7ded,#3568c9); border-color:#2f5cae}
+  button.ghost{background:transparent}
+  button.run{background:linear-gradient(180deg,#1f9c78,#17795e); border-color:#136952}
+  .controls{display:flex; gap:10px; margin-top:14px; flex-wrap:wrap}
+  input[type=search], select{
+    font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line);
+    border-radius:9px; padding:8px 11px; outline:none; min-width:150px;
+  }
+  input[type=search]{flex:1; min-width:220px}
+  input[type=search]:focus, select:focus{border-color:var(--accent)}
+  main{padding:20px 22px 60px}
+  .grid{display:grid; gap:14px; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr))}
+  .card{
+    background:linear-gradient(180deg,var(--panel) 0%, #141922 100%);
+    border:1px solid var(--line); border-radius:14px; padding:15px; display:flex; flex-direction:column; gap:11px;
+    transition:.16s;
+  }
+  .card:hover{border-color:#33405a; transform:translateY(-2px); box-shadow:0 10px 26px -14px #000}
+  .card h2{margin:0; font-size:15px; display:flex; align-items:center; gap:8px; word-break:break-word}
+  .folder{opacity:.75}
+  .badges{display:flex; gap:6px; flex-wrap:wrap}
+  .badge{
+    font-size:11px; padding:2px 8px; border-radius:999px; background:#222b3b; color:#b9c6dd; border:1px solid #2c3648;
+  }
+  .badge.git{background:#212a3a}
+  .rows{display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:12.5px; color:var(--muted)}
+  .rows b{color:var(--text); font-weight:600}
+  .bar{height:5px; border-radius:999px; background:#202836; overflow:hidden}
+  .bar i{display:block; height:100%; background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+  .latest{font-size:11.5px; color:var(--muted); font-style:italic; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:auto; padding-top:4px}
+  .actions button{padding:6px 11px; font-size:12.5px}
+  .files{display:flex; gap:6px; flex-wrap:wrap; border-top:1px dashed var(--line); padding-top:10px}
+  .chip{
+    font-size:11.5px; padding:4px 9px; border-radius:8px; background:#1b2231; border:1px solid var(--line);
+    cursor:pointer; color:#c3cee2; transition:.14s; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .chip:hover{background:#27344b; border-color:#3a4a68; color:#fff}
+  .chip.doc{color:#9fb2d0; background:transparent; cursor:default}
+  .empty{color:var(--muted); padding:40px; text-align:center; border:1px dashed var(--line); border-radius:14px}
+  #toast{
+    position:fixed; bottom:22px; left:50%; transform:translate(-50%, 30px); opacity:0; pointer-events:none;
+    background:#1e2635; border:1px solid #35435c; color:var(--text); padding:10px 16px; border-radius:11px;
+    font-size:13px; box-shadow:0 16px 40px -18px #000; transition:.22s; max-width:80vw;
+  }
+  #toast.show{opacity:1; transform:translate(-50%,0)}
+  #toast.err{border-color:#7a3540}
+  .loading{color:var(--muted); padding:40px; text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1><span class="dot"></span> Project Hub</h1>
+    <span class="root" id="root">загрузка…</span>
+    <span class="spacer"></span>
+    <div class="stats" id="stats"></div>
+    <button class="ghost" id="openRoot">Открыть корень</button>
+    <button class="primary" id="refresh">Обновить</button>
+  </div>
+  <div class="controls">
+    <input type="search" id="search" placeholder="Поиск по названию, стеку, файлам…" autocomplete="off">
+    <select id="sort">
+      <option value="modified">Сначала свежие</option>
+      <option value="name">По названию</option>
+      <option value="size">По размеру</option>
+      <option value="files">По числу файлов</option>
+    </select>
+  </div>
+</header>
+<main>
+  <div class="grid" id="grid"><div class="loading">Сканирую папку…</div></div>
+</main>
+<div id="toast"></div>
+
+<script>
+"use strict";
+
+const el = (id) => document.getElementById(id);
+let state = { projects: [], filtered: [] };
+let biggest = 1;
+
+function humanSize(n) {
+  const units = ["Б", "КБ", "МБ", "ГБ", "ТБ"];
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+  return (i === 0 ? Math.round(n) : n.toFixed(1)) + " " + units[i];
+}
+
+function relTime(ts) {
+  const diff = Date.now() / 1000 - ts;
+  if (diff < 60) return "только что";
+  if (diff < 3600) return Math.floor(diff / 60) + " мин назад";
+  if (diff < 86400) return Math.floor(diff / 3600) + " ч назад";
+  const days = Math.floor(diff / 86400);
+  if (days === 1) return "вчера";
+  if (days < 30) return days + " дн назад";
+  return new Date(ts * 1000).toLocaleDateString("ru-RU");
+}
+
+let toastTimer;
+function toast(message, isError) {
+  const t = el("toast");
+  t.textContent = message;
+  t.className = "show" + (isError ? " err" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = ""; }, 3600);
+}
+
+async function send(path, action, file) {
+  const body = { path, action };
+  if (file) body.file = file;
+  try {
+    const res = await fetch("/api/action", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    toast(data.message, !data.ok);
+  } catch (err) {
+    toast("Ошибка: " + err.message, true);
+  }
+}
+
+function cardOf(p) {
+  const card = document.createElement("div");
+  card.className = "card";
+
+  const title = document.createElement("h2");
+  title.innerHTML = '<span class="folder">📁</span>';
+  title.append(document.createTextNode(" " + p.name));
+  card.append(title);
+
+  if (p.tech.length) {
+    const badges = document.createElement("div");
+    badges.className = "badges";
+    for (const t of p.tech) {
+      const b = document.createElement("span");
+      b.className = "badge" + (t === "git" ? " git" : "");
+      b.textContent = t;
+      badges.append(b);
+    }
+    card.append(badges);
+  }
+
+  const rows = document.createElement("div");
+  rows.className = "rows";
+  rows.innerHTML =
+    `<span>Размер</span><b>${p.size_label}</b>` +
+    `<span>Файлов</span><b>${p.files}</b>` +
+    `<span>Изменён</span><b>${relTime(p.modified)}</b>`;
+  card.append(rows);
+
+  const bar = document.createElement("div");
+  bar.className = "bar";
+  const fill = document.createElement("i");
+  fill.style.width = Math.max(2, Math.round((p.size / biggest) * 100)) + "%";
+  bar.append(fill);
+  card.append(bar);
+
+  if (p.latest_file) {
+    const latest = document.createElement("div");
+    latest.className = "latest";
+    latest.textContent = "последний файл: " + p.latest_file;
+    latest.title = p.latest_file;
+    card.append(latest);
+  }
+
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  const openBtn = document.createElement("button");
+  openBtn.className = "ghost";
+  openBtn.textContent = "📂 Папка";
+  openBtn.onclick = () => send(p.path, "explorer");
+  actions.append(openBtn);
+  card.append(actions);
+
+  const chips = document.createElement("div");
+  chips.className = "files";
+  for (const f of p.entries) {
+    const chip = document.createElement("span");
+    chip.className = "chip" + (f.runnable ? "" : " doc");
+    chip.textContent = (f.runnable ? "▶ " : "📄 ") + f.name;
+    chip.title = f.runnable ? "Запустить " + f.name : "Открыть " + f.name;
+    if (f.runnable) {
+      chip.onclick = () => {
+        if (chip.dataset.busy) return;
+        chip.dataset.busy = "1";
+        const old = chip.textContent;
+        chip.textContent = "… " + f.name;
+        setTimeout(() => { chip.dataset.busy = ""; chip.textContent = old; }, 1200);
+        send(p.path, "run", f.name);
+      };
+    } else {
+      chip.onclick = () => send(p.path, "open", f.name);
+    }
+    chips.append(chip);
+  }
+  if (p.entries.length) card.append(chips);
+
+  return card;
+}
+
+function render() {
+  const grid = el("grid");
+  const query = el("search").value.trim().toLowerCase();
+  const sort = el("sort").value;
+
+  let list = state.projects.filter((p) => {
+    if (!query) return true;
+    const haystack = [p.name, ...p.tech, ...p.entries.map((e) => e.name)].join(" ").toLowerCase();
+    return haystack.includes(query);
+  });
+
+  const comparators = {
+    modified: (a, b) => b.modified - a.modified,
+    name: (a, b) => a.name.localeCompare(b.name, "ru"),
+    size: (a, b) => b.size - a.size,
+    files: (a, b) => b.files - a.files,
+  };
+  list.sort(comparators[sort]);
+
+  grid.textContent = "";
+  if (!list.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = state.projects.length ? "Ничего не найдено" : "В рабочей папке нет проектов";
+    grid.append(empty);
+    return;
+  }
+  for (const p of list) grid.append(cardOf(p));
+}
+
+async function load(force) {
+  el("refresh").disabled = true;
+  try {
+    const res = await fetch("/api/projects" + (force ? "?refresh=1" : ""));
+    const data = await res.json();
+    if (data.error) toast(data.error, true);
+    state.projects = data.projects || [];
+    biggest = Math.max(1, ...state.projects.map((p) => p.size));
+    el("root").textContent = data.root || "";
+    el("root").title = data.root || "";
+    el("stats").innerHTML =
+      `<span>проектов <b>${data.count}</b></span>` +
+      `<span>всего <b>${data.total_size_label || humanSize(data.total_size || 0)}</b></span>` +
+      `<span>файлов <b>${data.total_files}</b></span>`;
+    render();
+  } catch (err) {
+    toast("Не удалось загрузить список: " + err.message, true);
+    el("grid").innerHTML = '<div class="empty">Сервер не отвечает</div>';
+  } finally {
+    el("refresh").disabled = false;
+  }
+}
+
+el("refresh").onclick = () => load(true);
+el("search").oninput = render;
+el("sort").onchange = render;
+el("openRoot").onclick = () => send("", "explorer");
+load(false);
+setInterval(() => { if (!el("search").value) load(false); }, 30000);
+</script>
+</body>
+</html>
